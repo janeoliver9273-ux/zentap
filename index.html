@@ -18,7 +18,6 @@
     .balance{font-size:clamp(30px,8vw,42px);font-weight:800;background:linear-gradient(#fff2d0,#ffb347 45%,#c46a00);-webkit-background-clip:text;background-clip:text;color:transparent;overflow-wrap:anywhere}
     .balance small{font-size:13px;color:#b98a4a;-webkit-text-fill-color:#b98a4a}
     .pph{font-size:12px;color:var(--muted)}
-    .notice{width:min(92%,460px);margin:4px auto 0;padding:9px 12px;border:1px solid #70400f;border-radius:12px;background:#1b1208;color:#e6c18b;font-size:11px;text-align:center}
     .stage{flex:1;width:100%;min-height:300px;display:flex;align-items:center;justify-content:center;position:relative;perspective:800px;touch-action:pan-y}
     .glow{position:absolute;width:min(80vw,330px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,rgba(247,147,26,.32),transparent 70%);animation:br 4s ease-in-out infinite;pointer-events:none}
     @keyframes br{50%{transform:scale(1.15);opacity:.7}}
@@ -58,8 +57,6 @@
     <button class="ib" type="button" aria-label="Boosters" onclick="openPanel('menu')">⋮</button>
   </header>
 
-  <div class="notice">DEMO MODE — ZNM is a game score, not a cryptocurrency or withdrawable token.</div>
-
   <main class="stage" id="stage">
     <div class="glow"></div>
     <button class="coin" id="core" type="button" aria-label="Tap to earn ZNM">
@@ -83,14 +80,14 @@
   <section class="panel" id="upgrades"><h2>Upgrades</h2><div id="upgradeList"></div><button class="close" type="button" onclick="openPanel(null)">Back</button></section>
   <section class="panel" id="tasks">
     <h2>Tasks</h2>
-    <p class="muted">Task rewards are paused until server-side verification is connected. This prevents users from claiming rewards without completing tasks.</p>
+    <p class="muted">More tasks are coming soon. You can claim your daily reward below.</p>
     <div id="taskList"></div>
     <div class="card"><div><b>Daily reward</b><span id="dailyInfo">One claim every 24 hours</span></div><button id="dailyButton" type="button" onclick="claimDaily()">Claim</button></div>
     <button class="close" type="button" onclick="openPanel(null)">Back</button>
   </section>
   <section class="panel" id="menu"><h2>Boosters</h2><div id="boostList"></div><button class="close" type="button" onclick="openPanel(null)">Back</button></section>
-  <section class="panel" id="league"><h2>Leaderboard</h2><p class="muted">A real leaderboard will appear after the secure backend is connected. No fake player scores are shown.</p><div id="leagueList"></div><button class="close" type="button" onclick="openPanel(null)">Back</button></section>
-  <section class="panel" id="friends"><h2>Invite Friends</h2><div class="card"><div><b>Referral system</b><span>Referral rewards will activate after Telegram bot and server verification are connected.</span></div></div><button type="button" class="close" onclick="openPanel(null)">Back</button></section>
+  <section class="panel" id="league"><h2>Leaderboard</h2><p class="muted">Top players by ZNM balance.</p><div id="leagueList"></div><button class="close" type="button" onclick="openPanel(null)">Back</button></section>
+  <section class="panel" id="friends"><h2>Invite Friends</h2><div class="card"><div><b>Referral system</b><span>Referral rewards are coming soon.</span></div></div><button type="button" class="close" onclick="openPanel(null)">Back</button></section>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -98,51 +95,33 @@
   "use strict";
 
   const CONFIG = {
-    storageKey: "zentap_demo_v1",
-    maxOfflineHours: 3,
-    botUsername: "", // Add the real Telegram bot username after setup.
-    tapEnergyCost: 2
+    apiUrl: "https://npqejkzohqaeyxtnsaac.supabase.co/functions/v1/smart-service",
+    anonKey: "sb_publishable_C7yiLcIor0WtA2sMwkhiXg_IiMVEwEK",
+    flushMs: 1500
   };
 
   const UPGRADE_DEFS = [
-    {id:"tap",name:"Quantum Tap",desc:"+1 per tap",base:100,type:"tap"},
-    {id:"energy",name:"Energy Cell",desc:"+250 maximum energy",base:150,type:"energy"},
-    {id:"regen",name:"Fast Recharge",desc:"+1 energy regenerated per second",base:300,type:"regen"},
-    {id:"drone",name:"Mining Drone",desc:"+200 demo points per hour",base:500,type:"pph",value:200},
-    {id:"robot",name:"Robot Miner",desc:"+800 demo points per hour",base:2000,type:"pph",value:800},
-    {id:"rig",name:"Quantum Rig",desc:"+3,000 demo points per hour",base:8000,type:"pph",value:3000}
+    {id:"tap",name:"Quantum Tap",desc:"+1 per tap",base:100},
+    {id:"energy",name:"Energy Cell",desc:"+250 maximum energy",base:150},
+    {id:"regen",name:"Fast Recharge",desc:"+1 energy regenerated per second",base:300},
+    {id:"drone",name:"Mining Drone",desc:"+200 points per hour",base:500},
+    {id:"robot",name:"Robot Miner",desc:"+800 points per hour",base:2000},
+    {id:"rig",name:"Quantum Rig",desc:"+3,000 points per hour",base:8000}
   ];
-
-  const DEFAULT_STATE = {
-    balance:0, energy:2000, tapPower:1, maxEnergy:2000, regen:1, pph:0,
-    levels:{}, streak:0, lastDaily:0, lastSeen:Date.now(),
-    fullLeft:3, multiLeft:3, day:Math.floor(Date.now()/86400000), multiUntil:0
-  };
 
   const $ = id => document.getElementById(id);
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
-  let state = loadState();
+  const initData = tg ? tg.initData : "";
+
+  // Local mirror of the server state, used only for smooth display.
+  let state = {
+    balance:0, energy:2000, maxEnergy:2000, tapPower:1, regen:1, pph:0,
+    levels:{}, lastDaily:0, ready:false
+  };
+  let board = [];
+  let pendingTaps = 0;
+  let flushing = false;
   let toastTimer = null;
-
-  function loadState(){
-    try {
-      const saved = JSON.parse(localStorage.getItem(CONFIG.storageKey) || "null");
-      if(!saved || typeof saved !== "object") return {...DEFAULT_STATE, levels:{}};
-      return {
-        ...DEFAULT_STATE, ...saved,
-        levels: saved.levels && typeof saved.levels === "object" ? saved.levels : {}
-      };
-    } catch(error) {
-      console.warn("Could not load saved demo state:", error);
-      return {...DEFAULT_STATE, levels:{}};
-    }
-  }
-
-  function saveState(){
-    state.lastSeen = Date.now();
-    try { localStorage.setItem(CONFIG.storageKey, JSON.stringify(state)); }
-    catch(error) { showToast("Could not save this demo session in your browser."); }
-  }
 
   function showToast(message){
     const el = $("toast");
@@ -153,7 +132,6 @@
   }
 
   function format(value){ return Math.floor(value).toLocaleString(); }
-  function currentPower(){ return state.tapPower * (Date.now() < state.multiUntil ? 5 : 1); }
 
   function leagueName(){
     if(state.balance >= 10000000) return "Diamond";
@@ -163,25 +141,53 @@
     return "Bronze";
   }
 
+  function applyServer(p, leaderboard){
+    state.balance = Number(p.coins);
+    state.energy = Number(p.energy);
+    state.maxEnergy = Number(p.max_energy);
+    state.tapPower = Number(p.tap_power);
+    state.regen = Number(p.regen);
+    state.pph = Number(p.pph);
+    state.levels = p.levels || {};
+    state.lastDaily = p.last_daily ? new Date(p.last_daily).getTime() : 0;
+    state.ready = true;
+    if(Array.isArray(leaderboard)) board = leaderboard;
+  }
+
+  async function call(action, extra){
+    const response = await fetch(CONFIG.apiUrl, {
+      method:"POST",
+      headers:{
+        "content-type":"application/json",
+        "authorization":"Bearer " + CONFIG.anonKey,
+        "apikey":CONFIG.anonKey
+      },
+      body:JSON.stringify({action, initData, ...(extra||{})})
+    });
+    const data = await response.json().catch(() => ({}));
+    if(!response.ok) throw new Error(data.error || "Server error");
+    applyServer(data.player, data.leaderboard);
+    return data;
+  }
+
   function render(){
     $("balance").textContent = format(state.balance);
     $("pph").textContent = format(state.pph);
     $("energyText").textContent = `${Math.floor(state.energy)} / ${state.maxEnergy}`;
     $("energyFill").style.width = `${Math.max(0,Math.min(100,state.energy/state.maxEnergy*100))}%`;
     $("leagueName").textContent = leagueName();
-    const remaining = Math.max(0, Math.ceil((state.multiUntil-Date.now())/1000));
-    $("pph").parentElement.title = remaining ? `Multitap x5: ${remaining}s remaining` : "";
   }
 
   function tapAt(x,y){
-    if(state.energy < CONFIG.tapEnergyCost){ showToast("Out of energy. Wait for recharge."); return; }
-    const gained = currentPower();
-    state.energy -= CONFIG.tapEnergyCost;
-    state.balance += gained;
+    if(!state.ready){ showToast("Connecting..."); return; }
+    if(state.energy < 2){ showToast("Out of energy. Wait for recharge."); return; }
+    state.energy -= 2;
+    state.balance += state.tapPower;
+    pendingTaps++;
 
     const float = document.createElement("span");
     float.className = "float";
-    float.textContent = `+${format(gained)}`;
+    float.textContent = `+${format(state.tapPower)}`;
     const rect = $("stage").getBoundingClientRect();
     float.style.left = `${x-rect.left-12}px`;
     float.style.top = `${y-rect.top-18}px`;
@@ -195,7 +201,16 @@
       try { tg.HapticFeedback.impactOccurred("light"); } catch(error) {}
     }
     render();
-    saveState();
+  }
+
+  async function flushTaps(){
+    if(flushing || pendingTaps <= 0) return;
+    flushing = true;
+    const count = Math.min(pendingTaps, 50);
+    pendingTaps -= count;
+    try { await call("tap", {count}); render(); }
+    catch(error){ showToast(error.message); }
+    flushing = false;
   }
 
   $("core").addEventListener("pointerdown", event => {
@@ -245,58 +260,33 @@
     });
   }
 
-  function buyUpgrade(id){
-    const upgrade = UPGRADE_DEFS.find(item => item.id === id);
-    if(!upgrade) return;
-    const cost = upgradeCost(upgrade);
-    if(state.balance < cost){ showToast("Not enough ZNM."); return; }
-    state.balance -= cost;
-    state.levels[id] = Number(state.levels[id] || 0) + 1;
-    if(upgrade.type === "tap") state.tapPower += 1;
-    if(upgrade.type === "energy"){
-      state.maxEnergy += 250;
-      state.energy = Math.min(state.maxEnergy,state.energy+250);
-    }
-    if(upgrade.type === "regen") state.regen += 1;
-    if(upgrade.type === "pph") state.pph += upgrade.value;
-    renderUpgrades();
-    render();
-    saveState();
-    showToast(`${upgrade.name} upgraded.`);
+  async function buyUpgrade(id){
+    try {
+      await flushTaps();
+      await call("buy", {id});
+      renderUpgrades();
+      render();
+      showToast("Upgraded.");
+    } catch(error){ showToast(error.message); }
   }
 
   function renderBoosters(){
     const list = $("boostList");
     list.replaceChildren();
-    list.appendChild(makeCard(
-      "Full Energy",`${state.fullLeft} uses left today`,"Use",state.fullLeft <= 0,
-      () => {
-        state.fullLeft--;
-        state.energy = state.maxEnergy;
-        renderBoosters();render();saveState();showToast("Energy refilled.");
-      }
-    ));
-    list.appendChild(makeCard(
-      "Multitap x5",`${state.multiLeft} uses left today · 30 seconds`,"Use",state.multiLeft <= 0,
-      () => {
-        state.multiLeft--;
-        state.multiUntil = Date.now()+30000;
-        renderBoosters();render();saveState();showToast("Multitap x5 activated for 30 seconds.");
-      }
-    ));
+    list.appendChild(makeCard("Boosters","Boosters will be available in a later update.",null,true,null));
   }
 
-  function claimDaily(){
-    const now = Date.now();
-    const elapsed = now - Number(state.lastDaily || 0);
-    if(elapsed < 86400000){ showToast("Daily reward already claimed. Come back later."); return; }
-    state.streak = elapsed < 172800000 ? state.streak+1 : 0;
-    const reward = 500*(state.streak+1);
-    state.balance += reward;
-    state.lastDaily = now;
-    $("dailyInfo").textContent = `Claimed: +${format(reward)} ZNM`;
-    $("dailyButton").disabled = true;
-    render();saveState();showToast(`Daily demo reward: +${format(reward)} ZNM`);
+  async function claimDaily(){
+    try {
+      await flushTaps();
+      const before = state.balance;
+      await call("daily");
+      render();
+      renderDaily();
+      showToast(`Daily reward: +${format(state.balance-before)} ZNM`);
+    } catch(error){
+      showToast(error.message === "already claimed" ? "Daily reward already claimed. Come back later." : error.message);
+    }
   }
 
   function renderDaily(){
@@ -306,41 +296,48 @@
     $("dailyInfo").textContent = ready ? "Ready to claim" : `Available in ${Math.ceil(remaining/3600000)} hour(s)`;
   }
 
-  function openPanel(id){
+  function renderLeague(){
+    const list = $("leagueList");
+    list.replaceChildren();
+    if(!board.length){
+      list.appendChild(makeCard("No players yet","Be the first on the leaderboard.",null,true,null));
+      return;
+    }
+    board.forEach(row => {
+      list.appendChild(makeCard(
+        `#${row.position} ${row.name}`,
+        `${format(row.coins)} ZNM`,
+        null,true,null
+      ));
+    });
+  }
+
+  async function openPanel(id){
     document.querySelectorAll(".panel").forEach(panel => panel.classList.remove("open"));
     document.querySelectorAll(".nav button").forEach((button,index) => button.classList.toggle("active",id === null && index === 0));
     if(!id) return;
+    if(id === "league"){
+      try { await flushTaps(); await call("load"); render(); } catch(error){}
+      renderLeague();
+    }
     if(id === "upgrades") renderUpgrades();
     if(id === "menu") renderBoosters();
     if(id === "tasks") renderDaily();
     $(id).classList.add("open");
   }
 
-  function applyOfflineProgress(){
-    const now = Date.now();
-    const lastSeen = Number(state.lastSeen || now);
-    const hoursAway = Math.max(0,Math.min((now-lastSeen)/3600000,CONFIG.maxOfflineHours));
-    if(hoursAway > 0.01 && state.pph > 0){
-      const earned = Math.floor(state.pph*hoursAway);
-      state.balance += earned;
-      showToast(`Demo offline points: +${format(earned)} ZNM`);
-    }
-    const today = Math.floor(now/86400000);
-    if(state.day !== today){
-      state.day = today;
-      state.fullLeft = 3;
-      state.multiLeft = 3;
-    }
-  }
-
-  // Telegram Web App initialization. Server-side initData validation is still required.
   if(tg){
     try { tg.ready(); tg.expand(); } catch(error) { console.warn("Telegram init issue:",error); }
   }
 
-  applyOfflineProgress();
   render();
-  renderDaily();
+
+  if(!initData){
+    showToast("Please open Zentap from inside Telegram.");
+  } else {
+    call("load").then(() => { render(); renderDaily(); })
+      .catch(error => showToast("Could not connect: " + error.message));
+  }
 
   setInterval(() => {
     state.energy = Math.min(state.maxEnergy,state.energy+state.regen);
@@ -348,15 +345,9 @@
     render();
   },1000);
 
-  setInterval(saveState,5000);
-  setInterval(() => {
-    if(state.multiUntil && Date.now() >= state.multiUntil){
-      state.multiUntil = 0;
-      render();
-    }
-  },1000);
+  setInterval(flushTaps, CONFIG.flushMs);
+  document.addEventListener("visibilitychange", () => { if(document.hidden) flushTaps(); });
 
-  // Expose only the UI navigation needed by the inline HTML buttons.
   window.openPanel = openPanel;
   window.claimDaily = claimDaily;
 })();
