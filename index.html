@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#100a05">
+  <title>Zentap</title>
+  <link rel="canonical" href="https://www.zentap.work.gd/">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root{color-scheme:dark;--gold:#f7931a;--gold2:#ffd27a;--muted:#a08560;--panel:#171008}
+    *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    body{margin:0;min-height:100vh;color:#fff3df;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(ellipse at 50% 25%,#2b1a08 0%,#0c0805 55%,#030201 100%);display:flex;flex-direction:column;align-items:center;overflow-x:hidden}
+    button{font:inherit;cursor:pointer}
+    .bar{width:100%;display:flex;align-items:center;justify-content:space-between;padding:12px 14px;gap:12px}
+    .ib{width:44px;height:44px;border-radius:14px;border:1px solid #70400f;background:linear-gradient(#1f1509,#100a05);color:#ffb347;font-size:20px;font-weight:800}
+    .mid{text-align:center;min-width:0}.league{font-size:11px;letter-spacing:4px;text-transform:uppercase;color:var(--gold)}
+    .balance{font-size:clamp(30px,8vw,42px);font-weight:800;background:linear-gradient(#fff2d0,#ffb347 45%,#c46a00);-webkit-background-clip:text;background-clip:text;color:transparent;overflow-wrap:anywhere}
+    .balance small{font-size:13px;color:#b98a4a;-webkit-text-fill-color:#b98a4a}
+    .pph{font-size:12px;color:var(--muted)}
+    .notice{width:min(92%,460px);margin:4px auto 0;padding:9px 12px;border:1px solid #70400f;border-radius:12px;background:#1b1208;color:#e6c18b;font-size:11px;text-align:center}
+    .stage{flex:1;width:100%;min-height:300px;display:flex;align-items:center;justify-content:center;position:relative;perspective:800px;touch-action:pan-y}
+    .glow{position:absolute;width:min(80vw,330px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,rgba(247,147,26,.32),transparent 70%);animation:br 4s ease-in-out infinite;pointer-events:none}
+    @keyframes br{50%{transform:scale(1.15);opacity:.7}}
+    .coin{width:min(66vw,250px);aspect-ratio:1;border-radius:50%;position:relative;cursor:pointer;touch-action:manipulation;transition:transform .12s ease-out;background:conic-gradient(from 20deg,#ffe3a1,#f7931a,#9a4d00,#ffc15e,#b35c00,#ffe3a1,#e07d0a,#ffe3a1);box-shadow:0 30px 50px #000b,0 0 70px #f7931a59,inset 0 -12px 22px #5a2800a6,inset 0 12px 22px #ffffff80}
+    .coin.pop{transform:scale(1.08);box-shadow:0 40px 60px #000c,0 0 90px #f7931a99,inset 0 -12px 22px #5a2800a6,inset 0 12px 22px #ffffff99}
+    .face{position:absolute;inset:8%;border-radius:50%;background:radial-gradient(circle at 35% 28%,#ffd48a,#f7931a 55%,#9a4d00);box-shadow:inset 0 6px 14px #ffffff8c,inset 0 -8px 16px #461e00b3,0 0 0 3px #6e370099;display:flex;align-items:center;justify-content:center;pointer-events:none}
+    .face svg{width:70%;height:70%;filter:drop-shadow(0 4px 3px #461e00e6)}
+    .shine{position:absolute;inset:0;border-radius:50%;background:linear-gradient(115deg,transparent 35%,#ffffff80 48%,transparent 60%);background-size:250% 100%;animation:sw 5s linear infinite;pointer-events:none}
+    @keyframes sw{0%{background-position:150% 0}100%{background-position:-100% 0}}
+    .float{position:absolute;font-size:25px;font-weight:800;color:#ffd27a;text-shadow:0 2px 8px #000,0 0 12px var(--gold);pointer-events:none;animation:rise .8s ease-out forwards}
+    @keyframes rise{to{transform:translateY(-100px);opacity:0}}
+    .energy{width:88%;max-width:420px;margin:6px 0 12px}.el{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:5px}
+    .eb{height:14px;border-radius:10px;background:#140e07;border:1px solid #70400f;overflow:hidden}.fill{height:100%;width:100%;background:linear-gradient(#ffd27a,#f7931a 60%,#9a4d00);transition:width .15s}
+    .nav{display:flex;gap:6px;width:96%;max-width:460px;margin:0 0 12px}.nav button{flex:1;min-width:0;padding:12px 2px;border-radius:14px;border:1px solid #70400f;background:linear-gradient(#1f1509,#100a05);color:#d2b17c;font-size:12px;font-weight:700}
+    .nav button.active{color:#1c0f00;background:linear-gradient(#ffd27a,#e07d0a)}
+    .panel{position:fixed;inset:0;background:rgba(7,5,2,.98);padding:20px;display:none;flex-direction:column;overflow-y:auto;z-index:10}
+    .panel.open{display:flex}.panel h2{margin:0 0 14px;color:#ffb347}
+    .card{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px;margin-bottom:10px;border-radius:16px;background:linear-gradient(#1f1509,#130d06);border:1px solid #70400f}
+    .card b{display:block;font-size:15px}.card span{font-size:12px;color:var(--muted)}
+    .card button{padding:10px 14px;border:0;border-radius:12px;font-weight:700;color:#1c0f00;background:linear-gradient(#ffd27a,#e07d0a)}
+    .card button:disabled{opacity:.35;cursor:not-allowed}
+    .close{margin-top:auto;padding:14px;border:1px solid var(--gold);border-radius:14px;background:none;color:var(--gold);font-weight:700}
+    .toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:var(--gold);color:#1c0f00;font-weight:700;padding:10px 18px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s;z-index:20;pointer-events:none;max-width:90%;text-align:center}
+    .toast.show{opacity:1}
+    .muted{color:var(--muted);font-size:13px;line-height:1.5}
+    @media(max-height:650px){.stage{min-height:240px}.coin{width:min(54vw,210px)}}
+  </style>
+</head>
+<body>
+  <header class="bar">
+    <button class="ib" type="button" aria-label="Leaderboard" onclick="openPanel('league')">♛</button>
+    <div class="mid">
+      <div class="league" id="leagueName">Bronze</div>
+      <div class="balance"><span id="balance">0</span> <small>ZNM</small></div>
+      <div class="pph">+<span id="pph">0</span> per hour</div>
+    </div>
+    <button class="ib" type="button" aria-label="Boosters" onclick="openPanel('menu')">⋮</button>
+  </header>
+
+  <div class="notice">DEMO MODE — ZNM is a game score, not a cryptocurrency or withdrawable token.</div>
+
+  <main class="stage" id="stage">
+    <div class="glow"></div>
+    <button class="coin" id="core" type="button" aria-label="Tap to earn ZNM">
+      <span class="face"><svg viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#ffe3a1" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"><path d="M30 30H70L30 70H70"/><path d="M42 14V26M58 14V26M42 74V86M58 74V86" stroke-width="7"/></g></svg></span>
+      <span class="shine"></span>
+    </button>
+  </main>
+
+  <section class="energy">
+    <div class="el"><span>Energy</span><span id="energyText">2000 / 2000</span></div>
+    <div class="eb"><div class="fill" id="energyFill"></div></div>
+  </section>
+
+  <nav class="nav" aria-label="Game menu">
+    <button class="active" type="button" onclick="openPanel(null)">Tap</button>
+    <button type="button" onclick="openPanel('upgrades')">Upgrade</button>
+    <button type="button" onclick="openPanel('friends')">Invite</button>
+    <button type="button" onclick="openPanel('tasks')">Tasks</button>
+  </nav>
+
+  <section class="panel" id="upgrades"><h2>Upgrades</h2><div id="upgradeList"></div><button class="close" type="button" onclick="openPanel(null)">Back</button></section>
+  <section class="panel" id="tasks">
+    <h2>Tasks</h2>
+    <p class="muted">Task rewards are paused until server-side verification is connected. This prevents users from claiming rewards without completing tasks.</p>
+    <div id="taskList"></div>
+    <div class="card"><div><b>Daily reward</b><span id="dailyInfo">One claim every 24 hours</span></div><button id="dailyButton" type="button" onclick="claimDaily()">Claim</button></div>
+    <button class="close" type="button" onclick="openPanel(null)">Back</button>
+  </section>
+  <section class="panel" id="menu"><h2>Boosters</h2><div id="boostList"></div><button class="close" type="button" onclick="openPanel(null)">Back</button></section>
+  <section class="panel" id="league"><h2>Leaderboard</h2><p class="muted">A real leaderboard will appear after the secure backend is connected. No fake player scores are shown.</p><div id="leagueList"></div><button class="close" type="button" onclick="openPanel(null)">Back</button></section>
+  <section class="panel" id="friends"><h2>Invite Friends</h2><div class="card"><div><b>Referral system</b><span>Referral rewards will activate after Telegram bot and server verification are connected.</span></div></div><button type="button" class="close" onclick="openPanel(null)">Back</button></section>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  const CONFIG = {
+    storageKey: "zentap_demo_v1",
+    maxOfflineHours: 3,
+    botUsername: "", // Add the real Telegram bot username after setup.
+    tapEnergyCost: 2
+  };
+
+  const UPGRADE_DEFS = [
+    {id:"tap",name:"Quantum Tap",desc:"+1 per tap",base:100,type:"tap"},
+    {id:"energy",name:"Energy Cell",desc:"+250 maximum energy",base:150,type:"energy"},
+    {id:"regen",name:"Fast Recharge",desc:"+1 energy regenerated per second",base:300,type:"regen"},
+    {id:"drone",name:"Mining Drone",desc:"+200 demo points per hour",base:500,type:"pph",value:200},
+    {id:"robot",name:"Robot Miner",desc:"+800 demo points per hour",base:2000,type:"pph",value:800},
+    {id:"rig",name:"Quantum Rig",desc:"+3,000 demo points per hour",base:8000,type:"pph",value:3000}
+  ];
+
+  const DEFAULT_STATE = {
+    balance:0, energy:2000, tapPower:1, maxEnergy:2000, regen:1, pph:0,
+    levels:{}, streak:0, lastDaily:0, lastSeen:Date.now(),
+    fullLeft:3, multiLeft:3, day:Math.floor(Date.now()/86400000), multiUntil:0
+  };
+
+  const $ = id => document.getElementById(id);
+  const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+  let state = loadState();
+  let toastTimer = null;
+
+  function loadState(){
+    try {
+      const saved = JSON.parse(localStorage.getItem(CONFIG.storageKey) || "null");
+      if(!saved || typeof saved !== "object") return {...DEFAULT_STATE, levels:{}};
+      return {
+        ...DEFAULT_STATE, ...saved,
+        levels: saved.levels && typeof saved.levels === "object" ? saved.levels : {}
+      };
+    } catch(error) {
+      console.warn("Could not load saved demo state:", error);
+      return {...DEFAULT_STATE, levels:{}};
+    }
+  }
+
+  function saveState(){
+    state.lastSeen = Date.now();
+    try { localStorage.setItem(CONFIG.storageKey, JSON.stringify(state)); }
+    catch(error) { showToast("Could not save this demo session in your browser."); }
+  }
+
+  function showToast(message){
+    const el = $("toast");
+    el.textContent = message;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 2300);
+  }
+
+  function format(value){ return Math.floor(value).toLocaleString(); }
+  function currentPower(){ return state.tapPower * (Date.now() < state.multiUntil ? 5 : 1); }
+
+  function leagueName(){
+    if(state.balance >= 10000000) return "Diamond";
+    if(state.balance >= 1000000) return "Platinum";
+    if(state.balance >= 100000) return "Gold";
+    if(state.balance >= 10000) return "Silver";
+    return "Bronze";
+  }
+
+  function render(){
+    $("balance").textContent = format(state.balance);
+    $("pph").textContent = format(state.pph);
+    $("energyText").textContent = `${Math.floor(state.energy)} / ${state.maxEnergy}`;
+    $("energyFill").style.width = `${Math.max(0,Math.min(100,state.energy/state.maxEnergy*100))}%`;
+    $("leagueName").textContent = leagueName();
+    const remaining = Math.max(0, Math.ceil((state.multiUntil-Date.now())/1000));
+    $("pph").parentElement.title = remaining ? `Multitap x5: ${remaining}s remaining` : "";
+  }
+
+  function tapAt(x,y){
+    if(state.energy < CONFIG.tapEnergyCost){ showToast("Out of energy. Wait for recharge."); return; }
+    const gained = currentPower();
+    state.energy -= CONFIG.tapEnergyCost;
+    state.balance += gained;
+
+    const float = document.createElement("span");
+    float.className = "float";
+    float.textContent = `+${format(gained)}`;
+    const rect = $("stage").getBoundingClientRect();
+    float.style.left = `${x-rect.left-12}px`;
+    float.style.top = `${y-rect.top-18}px`;
+    $("stage").appendChild(float);
+    setTimeout(() => float.remove(), 850);
+
+    const coin = $("core");
+    coin.classList.add("pop");
+    setTimeout(() => coin.classList.remove("pop"), 120);
+    if(tg && tg.HapticFeedback){
+      try { tg.HapticFeedback.impactOccurred("light"); } catch(error) {}
+    }
+    render();
+    saveState();
+  }
+
+  $("core").addEventListener("pointerdown", event => {
+    event.preventDefault();
+    tapAt(event.clientX,event.clientY);
+  });
+
+  function upgradeCost(upgrade){
+    const level = Number(state.levels[upgrade.id] || 0);
+    return Math.floor(upgrade.base * Math.pow(1.6,level));
+  }
+
+  function makeCard(title,description,buttonText,disabled,onClick){
+    const card = document.createElement("div");
+    card.className = "card";
+    const info = document.createElement("div");
+    const heading = document.createElement("b");
+    heading.textContent = title;
+    const detail = document.createElement("span");
+    detail.textContent = description;
+    info.append(heading,detail);
+    card.appendChild(info);
+    if(buttonText){
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = buttonText;
+      button.disabled = Boolean(disabled);
+      if(onClick) button.addEventListener("click",onClick);
+      card.appendChild(button);
+    }
+    return card;
+  }
+
+  function renderUpgrades(){
+    const list = $("upgradeList");
+    list.replaceChildren();
+    UPGRADE_DEFS.forEach(upgrade => {
+      const level = Number(state.levels[upgrade.id] || 0);
+      const cost = upgradeCost(upgrade);
+      list.appendChild(makeCard(
+        `${upgrade.name} (Lv ${level})`,
+        `${upgrade.desc} · Cost: ${format(cost)} ZNM`,
+        "Buy",
+        state.balance < cost,
+        () => buyUpgrade(upgrade.id)
+      ));
+    });
+  }
+
+  function buyUpgrade(id){
+    const upgrade = UPGRADE_DEFS.find(item => item.id === id);
+    if(!upgrade) return;
+    const cost = upgradeCost(upgrade);
+    if(state.balance < cost){ showToast("Not enough ZNM."); return; }
+    state.balance -= cost;
+    state.levels[id] = Number(state.levels[id] || 0) + 1;
+    if(upgrade.type === "tap") state.tapPower += 1;
+    if(upgrade.type === "energy"){
+      state.maxEnergy += 250;
+      state.energy = Math.min(state.maxEnergy,state.energy+250);
+    }
+    if(upgrade.type === "regen") state.regen += 1;
+    if(upgrade.type === "pph") state.pph += upgrade.value;
+    renderUpgrades();
+    render();
+    saveState();
+    showToast(`${upgrade.name} upgraded.`);
+  }
+
+  function renderBoosters(){
+    const list = $("boostList");
+    list.replaceChildren();
+    list.appendChild(makeCard(
+      "Full Energy",`${state.fullLeft} uses left today`,"Use",state.fullLeft <= 0,
+      () => {
+        state.fullLeft--;
+        state.energy = state.maxEnergy;
+        renderBoosters();render();saveState();showToast("Energy refilled.");
+      }
+    ));
+    list.appendChild(makeCard(
+      "Multitap x5",`${state.multiLeft} uses left today · 30 seconds`,"Use",state.multiLeft <= 0,
+      () => {
+        state.multiLeft--;
+        state.multiUntil = Date.now()+30000;
+        renderBoosters();render();saveState();showToast("Multitap x5 activated for 30 seconds.");
+      }
+    ));
+  }
+
+  function claimDaily(){
+    const now = Date.now();
+    const elapsed = now - Number(state.lastDaily || 0);
+    if(elapsed < 86400000){ showToast("Daily reward already claimed. Come back later."); return; }
+    state.streak = elapsed < 172800000 ? state.streak+1 : 0;
+    const reward = 500*(state.streak+1);
+    state.balance += reward;
+    state.lastDaily = now;
+    $("dailyInfo").textContent = `Claimed: +${format(reward)} ZNM`;
+    $("dailyButton").disabled = true;
+    render();saveState();showToast(`Daily demo reward: +${format(reward)} ZNM`);
+  }
+
+  function renderDaily(){
+    const remaining = 86400000-(Date.now()-Number(state.lastDaily||0));
+    const ready = remaining <= 0;
+    $("dailyButton").disabled = !ready;
+    $("dailyInfo").textContent = ready ? "Ready to claim" : `Available in ${Math.ceil(remaining/3600000)} hour(s)`;
+  }
+
+  function openPanel(id){
+    document.querySelectorAll(".panel").forEach(panel => panel.classList.remove("open"));
+    document.querySelectorAll(".nav button").forEach((button,index) => button.classList.toggle("active",id === null && index === 0));
+    if(!id) return;
+    if(id === "upgrades") renderUpgrades();
+    if(id === "menu") renderBoosters();
+    if(id === "tasks") renderDaily();
+    $(id).classList.add("open");
+  }
+
+  function applyOfflineProgress(){
+    const now = Date.now();
+    const lastSeen = Number(state.lastSeen || now);
+    const hoursAway = Math.max(0,Math.min((now-lastSeen)/3600000,CONFIG.maxOfflineHours));
+    if(hoursAway > 0.01 && state.pph > 0){
+      const earned = Math.floor(state.pph*hoursAway);
+      state.balance += earned;
+      showToast(`Demo offline points: +${format(earned)} ZNM`);
+    }
+    const today = Math.floor(now/86400000);
+    if(state.day !== today){
+      state.day = today;
+      state.fullLeft = 3;
+      state.multiLeft = 3;
+    }
+  }
+
+  // Telegram Web App initialization. Server-side initData validation is still required.
+  if(tg){
+    try { tg.ready(); tg.expand(); } catch(error) { console.warn("Telegram init issue:",error); }
+  }
+
+  applyOfflineProgress();
+  render();
+  renderDaily();
+
+  setInterval(() => {
+    state.energy = Math.min(state.maxEnergy,state.energy+state.regen);
+    state.balance += state.pph/3600;
+    render();
+  },1000);
+
+  setInterval(saveState,5000);
+  setInterval(() => {
+    if(state.multiUntil && Date.now() >= state.multiUntil){
+      state.multiUntil = 0;
+      render();
+    }
+  },1000);
+
+  // Expose only the UI navigation needed by the inline HTML buttons.
+  window.openPanel = openPanel;
+  window.claimDaily = claimDaily;
+})();
+</script>
+</body>
+</html>
